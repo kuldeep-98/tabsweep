@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TabSweep</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-top">
+        <h1 class="logo"><span class="logo-icon">⌘</span> TabSweep</h1>
+        <span class="tab-count" id="tabCount">0</span>
+        <div class="header-actions">
+          <button class="icon-btn" id="btnExport" title="Export tabs (e)">⤓</button>
+        </div>
+      </div>
+      <!-- Workspace switcher -->
+      <div class="workspace-bar" id="workspaceBar"></div>
+    </header>
+
+    <!-- Nav -->
+    <nav class="nav-tabs">
+      <button class="nav-tab active" data-panel="main">Tabs</button>
+      <button class="nav-tab" data-panel="sessions">Sessions</button>
+      <button class="nav-tab" data-panel="archive">Archive</button>
+      <button class="nav-tab" data-panel="snoozed">Snoozed</button>
+      <button class="nav-tab" data-panel="settings">⚙</button>
+    </nav>
+
+    <!-- ═══ MAIN ═══ -->
+    <div class="panel active" id="panel-main">
+      <div class="stats-bar" id="statsBar"></div>
+      <div class="dup-banner hidden" id="dupBanner"></div>
+      <div class="controls">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input type="text" id="searchInput" class="search-input" placeholder="Filter tabs... ( / )">
+        </div>
+        <div class="chip-row" id="filterChips"></div>
+        <div class="sort-row">
+          <span class="sort-label">sort:</span>
+          <button class="sort-btn active" data-sort="group">group</button>
+          <button class="sort-btn" data-sort="recent">recent</button>
+          <button class="sort-btn" data-sort="domain">domain</button>
+        </div>
+        <div class="action-row" id="actionRow"></div>
+      </div>
+      <div class="tab-list" id="tabList"></div>
+      <div class="empty-state hidden" id="emptyState">
+        <div class="empty-icon">✦</div>
+        <div class="empty-text">All clean. Zero tabs.</div>
+      </div>
+    </div>
+
+    <!-- ═══ SESSIONS ═══ -->
+    <div class="panel" id="panel-sessions">
+      <div class="section-header">
+        <span>Saved Sessions</span>
+        <button class="btn-small" id="btnSaveSession">+ Save current</button>
+      </div>
+      <div id="sessionsList" class="list-container"></div>
+      <div class="empty-state hidden" id="sessionsEmpty">
+        <div class="empty-icon">◎</div>
+        <div class="empty-text">No saved sessions yet.</div>
+      </div>
+    </div>
+
+    <!-- ═══ ARCHIVE ═══ -->
+    <div class="panel" id="panel-archive">
+      <div class="section-header">
+        <span>Recently Closed</span>
+        <button class="btn-small" id="btnClearArchive">Clear all</button>
+      </div>
+      <div class="controls" style="padding-top:8px;padding-bottom:4px">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input type="text" id="archiveSearch" class="search-input" placeholder="Search archive...">
+        </div>
+      </div>
+      <div id="archiveList" class="list-container"></div>
+      <div class="empty-state hidden" id="archiveEmpty">
+        <div class="empty-icon">⊘</div>
+        <div class="empty-text">No archived tabs. Closed tabs appear here automatically.</div>
+      </div>
+    </div>
+
+    <!-- ═══ SNOOZED ═══ -->
+    <div class="panel" id="panel-snoozed">
+      <div class="section-header"><span>Snoozed Tabs</span></div>
+      <div id="snoozedList" class="list-container"></div>
+      <div class="empty-state hidden" id="snoozedEmpty">
+        <div class="empty-icon">◷</div>
+        <div class="empty-text">No snoozed tabs.</div>
+      </div>
+    </div>
+
+    <!-- ═══ SETTINGS ═══ -->
+    <div class="panel" id="panel-settings">
+      <div class="settings-section">
+        <h3 class="settings-title">Stale Threshold</h3>
+        <p class="settings-desc">How long before a tab is stale?</p>
+        <div class="threshold-options" id="thresholdOptions">
+          <button class="threshold-btn" data-ms="1800000">30m</button>
+          <button class="threshold-btn" data-ms="3600000">1h</button>
+          <button class="threshold-btn active" data-ms="7200000">2h</button>
+          <button class="threshold-btn" data-ms="21600000">6h</button>
+          <button class="threshold-btn" data-ms="86400000">1d</button>
+        </div>
+      </div>
+      <div class="settings-section">
+        <h3 class="settings-title">Badge Counter</h3>
+        <label class="toggle-wrap">
+          <input type="checkbox" id="badgeToggle" checked>
+          <span class="toggle-slider"></span>
+          <span class="toggle-label">Show stale count on icon</span>
+        </label>
+      </div>
+      <div class="settings-section">
+        <h3 class="settings-title">Auto-Close Rules</h3>
+        <p class="settings-desc">Auto-close tabs from a group after idle time.</p>
+        <div id="autoCloseRules" class="rules-list"></div>
+        <button class="btn-small" id="btnAddRule">+ Add rule</button>
+      </div>
+      <div class="settings-section">
+        <h3 class="settings-title">Scheduled Declutter</h3>
+        <label class="toggle-wrap">
+          <input type="checkbox" id="scheduleToggle">
+          <span class="toggle-slider"></span>
+          <span class="toggle-label">Daily auto-declutter</span>
+        </label>
+        <div class="inline-input-row hidden" id="scheduleTimeRow">
+          <input type="time" id="scheduleTime" class="small-input" value="18:00">
+        </div>
+      </div>
+      <div class="settings-section">
+        <h3 class="settings-title">Workspaces</h3>
+        <p class="settings-desc">Create named workspaces to switch tab context.</p>
+        <div id="workspaceSettings" class="rules-list"></div>
+        <button class="btn-small" id="btnAddWorkspace">+ New workspace</button>
+      </div>
+      <div class="settings-section">
+        <h3 class="settings-title">Keyboard Shortcuts</h3>
+        <div class="shortcut-list">
+          <div class="shortcut-item"><kbd>/</kbd> <span>Search</span></div>
+          <div class="shortcut-item"><kbd>d</kbd> <span>Declutter</span></div>
+          <div class="shortcut-item"><kbd>z</kbd> <span>Undo</span></div>
+          <div class="shortcut-item"><kbd>e</kbd> <span>Export</span></div>
+          <div class="shortcut-item"><kbd>1-9</kbd> <span>Switch filter</span></div>
+          <div class="shortcut-item"><kbd>Esc</kbd> <span>Clear / close</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <!-- Snooze modal -->
+  <div class="modal-overlay hidden" id="snoozeModal">
+    <div class="modal">
+      <h3 class="modal-title">Snooze Tab</h3>
+      <p class="modal-desc" id="snoozeTabName"></p>
+      <div class="snooze-options">
+        <button class="snooze-opt" data-mins="30">30 min</button>
+        <button class="snooze-opt" data-mins="60">1 hour</button>
+        <button class="snooze-opt" data-mins="180">3 hours</button>
+        <button class="snooze-opt" data-mins="480">8 hours</button>
+        <button class="snooze-opt" data-mins="1440">Tomorrow</button>
+      </div>
+      <button class="btn-ghost modal-cancel" id="snoozeCancel">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Session save modal -->
+  <div class="modal-overlay hidden" id="sessionModal">
+    <div class="modal">
+      <h3 class="modal-title">Save Session</h3>
+      <input type="text" id="sessionNameInput" class="modal-input" placeholder="e.g. Sprint 14 Research">
+      <label class="toggle-wrap" style="margin-top:8px">
+        <input type="checkbox" id="sessionCurrentOnly">
+        <span class="toggle-slider"></span>
+        <span class="toggle-label">Save only filtered tabs</span>
+      </label>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="sessionCancel">Cancel</button>
+        <button class="btn-accent" id="sessionSave">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Workspace create modal -->
+  <div class="modal-overlay hidden" id="workspaceModal">
+    <div class="modal">
+      <h3 class="modal-title">New Workspace</h3>
+      <input type="text" id="workspaceNameInput" class="modal-input" placeholder="e.g. Side Project, Personal">
+      <div class="modal-actions">
+        <button class="btn-ghost" id="workspaceCancel">Cancel</button>
+        <button class="btn-accent" id="workspaceSave">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
