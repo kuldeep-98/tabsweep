@@ -3,27 +3,42 @@
 // ══════════════════════════════════════════
 
 const DOMAIN_GROUPS = {
-  "github.com":"github","gitlab.com":"gitlab",
-  "stackoverflow.com":"reference","developer.mozilla.org":"reference","react.dev":"reference",
-  "docs.google.com":"productivity","mail.google.com":"productivity","notion.so":"productivity",
-  "figma.com":"productivity","linear.app":"productivity","slack.com":"productivity",
-  "trello.com":"productivity","asana.com":"productivity",
-  "youtube.com":"media","www.youtube.com":"media","netflix.com":"media","spotify.com":"media",
-  "twitter.com":"social","x.com":"social","reddit.com":"social","www.reddit.com":"social",
-  "facebook.com":"social","instagram.com":"social","linkedin.com":"social","www.linkedin.com":"social",
-  "console.aws.amazon.com":"devops","vercel.com":"devops","app.netlify.com":"devops",
-  "cloud.google.com":"devops","portal.azure.com":"devops",
+  "github.com":"github","gitlab.com":"gitlab","bitbucket.org":"github",
+  "stackoverflow.com":"reference","developer.mozilla.org":"reference","react.dev":"reference","vuejs.org":"reference","nextjs.org":"reference","w3schools.com":"reference","typescriptlang.org":"reference",
+  "docs.google.com":"productivity","mail.google.com":"productivity","notion.so":"productivity","trello.com":"productivity","asana.com":"productivity",
+  "figma.com":"design","dribbble.com":"design","behance.net":"design","canva.com":"design",
+  "youtube.com":"media","www.youtube.com":"media","netflix.com":"media","spotify.com":"media","twitch.tv":"media","vimeo.com":"media",
+  "twitter.com":"social","x.com":"social","reddit.com":"social","www.reddit.com":"social","facebook.com":"social","instagram.com":"social","linkedin.com":"social","discord.com":"social",
+  "console.aws.amazon.com":"devops","vercel.com":"devops","app.netlify.com":"devops","cloud.google.com":"devops","portal.azure.com":"devops","digitalocean.com":"devops",
+  "amazon.com":"shopping","ebay.com":"shopping","aliexpress.com":"shopping","target.com":"shopping","walmart.com":"shopping",
+  "chatgpt.com":"ai","perplexity.ai":"ai","claude.ai":"ai","gemini.google.com":"ai","deepseek.com":"ai",
+  "meet.google.com":"comm","zoom.us":"comm","slack.com":"comm","web.whatsapp.com":"comm","telegram.org":"comm",
 };
 
+const KEYWORD_GROUPS = [
+  { keywords: ["shop", "store", "buy", "cart", "checkout"], group: "shopping" },
+  { keywords: ["news", "times", "journal", "post", "blog", "medium"], group: "news" },
+  { keywords: ["ai", "gpt", "model", "neural", "intelligence", "bot"], group: "ai" },
+  { keywords: ["mail", "inbox", "gmail", "outlook"], group: "comm" },
+  { keywords: ["docs", "sheet", "slide", "pdf"], group: "reference" },
+  { keywords: ["course", "learn", "academy", "tutorial"], group: "learning" },
+];
+
 const GROUP_META = {
-  github:{label:"GitHub",color:"#8b5cf6",icon:"⌥"},
-  gitlab:{label:"GitLab",color:"#e24329",icon:"⌥"},
-  reference:{label:"Reference",color:"#06b6d4",icon:"◈"},
-  productivity:{label:"Productivity",color:"#10b981",icon:"◆"},
-  media:{label:"Media",color:"#f43f5e",icon:"▶"},
-  social:{label:"Social",color:"#f97316",icon:"◉"},
-  devops:{label:"DevOps",color:"#eab308",icon:"⬡"},
-  other:{label:"Other",color:"#9ca3af",icon:"·"},
+  github: { label: "Code", color: "#818cf8", icon: "⌥" },
+  gitlab: { label: "GitLab", color: "#f97316", icon: "⌥" },
+  reference: { label: "Review", color: "#06b6d4", icon: "◈" },
+  productivity: { label: "Task", color: "#10b981", icon: "◆" },
+  design: { label: "Design", color: "#ec4899", icon: "✦" },
+  media: { label: "Media", color: "#f43f5e", icon: "▶" },
+  social: { label: "Social", color: "#6366f1", icon: "◉" },
+  devops: { label: "Cloud", color: "#eab308", icon: "⬡" },
+  shopping: { label: "Shop", color: "#f59e0b", icon: "🛒" },
+  ai: { label: "AI", color: "#a855f7", icon: "◈" },
+  comm: { label: "Comm", color: "#3b82f6", icon: "✉" },
+  news: { label: "News", color: "#475569", icon: "📰" },
+  learning: { label: "Learn", color: "#14b8a6", icon: "🎓" },
+  other: { label: "Other", color: "#9ca3af", icon: "·" },
 };
 
 const ALL_GROUPS = Object.keys(GROUP_META);
@@ -41,12 +56,40 @@ let activeWorkspace=null, tabAssignments={}, workspaces=[];
 
 // ── Helpers ──
 const getDomain = url => { try { return new URL(url).hostname.replace(/^www\./,""); } catch { return ""; } };
-const getGroup = url => {
+const getGroup = (url, title = "", domainCount = 0) => {
   try {
-    const h = new URL(url).hostname, b = h.replace(/^www\./,"");
+    const u = new URL(url);
+    const h = u.hostname, b = h.replace(/^www\./, "");
+    
+    // 1. Direct domain match
     if (DOMAIN_GROUPS[h]) return DOMAIN_GROUPS[h];
     if (DOMAIN_GROUPS[b]) return DOMAIN_GROUPS[b];
-    for (const [d,g] of Object.entries(DOMAIN_GROUPS)) if (h.endsWith(d)) return g;
+    
+    // 2. Suffix match
+    for (const [d, g] of Object.entries(DOMAIN_GROUPS)) if (h.endsWith(d)) return g;
+    
+    // 3. Keyword match (URL & Title)
+    const content = (url + " " + title).toLowerCase();
+    for (const rule of KEYWORD_GROUPS) {
+      if (rule.keywords.some(k => content.includes(k))) return rule.group;
+    }
+    
+    // 4. Default to domain name if it looks like a real site
+    if (b && !b.includes("newtab") && !b.includes("extensions") && b.includes(".")) {
+      const parts = b.split(".");
+      if (parts.length >= 2) {
+        const name = parts[parts.length - 2];
+        // Only create a dynamic group if we have multiple tabs for this domain or if it's already a group
+        if (domainCount > 1 || GROUP_META[name]) {
+          if (!GROUP_META[name]) {
+            GROUP_META[name] = { label: name.charAt(0).toUpperCase() + name.slice(1), color: "#64748b", icon: "🌐" };
+            if (!ALL_GROUPS.includes(name)) ALL_GROUPS.push(name);
+          }
+          return name;
+        }
+      }
+    }
+
     return "other";
   } catch { return "other"; }
 };
@@ -116,14 +159,21 @@ async function loadTabs() {
   tabAssignments = wsData.tabAssignments || {};
   const now = Date.now(), th = settings.staleThresholdMs;
 
+  // Pre-calculate domain counts for dynamic grouping
+  const domainCounts = {};
+  tabs.forEach(t => {
+    const d = getDomain(t.url || t.pendingUrl || "");
+    if (d) domainCounts[d] = (domainCounts[d] || 0) + 1;
+  });
+
   allTabs = tabs.map(t => {
     const la = tabActivity[t.id]||now;
-    // Use pendingUrl if the tab hasn't loaded yet
     const url = t.url || t.pendingUrl || "";
     const title = t.title || (url ? getDomain(url) : "Loading...");
+    const domain = getDomain(url);
     return {
       id:t.id, title, url,
-      domain:getDomain(url), group:getGroup(url),
+      domain, group:getGroup(url, title, domainCounts[domain] || 0),
       pinned:pinnedIds.has(t.id)||t.pinned, active:t.active,
       lastActive:la, stale:(now-la)>th && !t.active,
       workspace: tabAssignments[t.id] || null,
@@ -149,13 +199,15 @@ function detectDuplicates() {
 //  RENDER — MAIN
 // ══════════════════
 function render() {
-  renderWorkspaceBar();
-  renderStats();
-  renderDupBanner();
-  renderChips();
-  renderActions();
-  renderTabs();
-  document.getElementById("tabCount").textContent = allTabs.length;
+  requestAnimationFrame(() => {
+    renderWorkspaceBar();
+    renderStats();
+    renderDupBanner();
+    renderChips();
+    renderActions();
+    renderTabs();
+    document.getElementById("tabCount").textContent = allTabs.length;
+  });
 }
 
 function renderWorkspaceBar() {
@@ -196,7 +248,10 @@ function renderStats() {
   const top = Object.entries(gc).sort((a,b)=>b[1]-a[1]).slice(0,4);
   let h = `<div class="stat-card ${staleCt>5?'danger':''}"><div class="stat-num" style="color:${staleCt>5?'#ef4444':'#9ca3af'}">${staleCt}</div><div class="stat-label">Stale</div></div>`;
   h += `<div class="stat-card"><div class="stat-num" style="color:#10b981">${pinnedCt}</div><div class="stat-label">Pinned</div></div>`;
-  top.forEach(([g,c])=>{const m=GROUP_META[g]||GROUP_META.other;h+=`<div class="stat-card"><div class="stat-num" style="color:${m.color}">${c}</div><div class="stat-label">${m.label}</div></div>`;});
+  top.forEach(([g,c])=>{
+    const m = GROUP_META[g] || { label: g, color: "#9ca3af", icon: "·" };
+    h+=`<div class="stat-card"><div class="stat-num" style="color:${m.color}">${c}</div><div class="stat-label">${m.label}</div></div>`;
+  });
   bar.innerHTML=h;
 }
 
@@ -214,7 +269,10 @@ function renderChips() {
   const st=allTabs.filter(t=>t.stale&&!t.pinned).length;
   const gs={}; allTabs.forEach(t=>{gs[t.group]=true;});
   let chips=[{key:"all",label:"All",color:"#8b5cf6"},{key:"stale",label:`Stale (${st})`,color:"#ef4444"}];
-  Object.keys(gs).sort().forEach(g=>{const m=GROUP_META[g]||GROUP_META.other;chips.push({key:g,label:m.label,color:m.color});});
+  Object.keys(gs).sort().forEach(g=>{
+    const m = GROUP_META[g] || { label: g, color: "#9ca3af", icon: "·" };
+    chips.push({key:g,label:m.label,color:m.color});
+  });
   c.innerHTML=chips.map(f=>`<button class="chip ${currentFilter===f.key?'active':''}" data-filter="${f.key}" style="--chip-color:${f.color}">${f.label}</button>`).join("");
   c.querySelectorAll(".chip").forEach(b=>{b.addEventListener("click",()=>{currentFilter=b.dataset.filter;render();});});
 }
@@ -261,7 +319,15 @@ function getSorted(tabs) {
 function renderTabs() {
   const container=document.getElementById("tabList"), empty=document.getElementById("emptyState");
   const filtered=getFiltered(), sorted=getSorted(filtered);
-  if(!sorted.length){container.innerHTML="";empty.classList.remove("hidden");empty.querySelector(".empty-text").textContent=allTabs.length===0?"All clean.":"No match.";return;}
+  
+  if(!sorted.length){
+    container.innerHTML="";
+    empty.classList.remove("hidden");
+    empty.querySelector(".empty-text").textContent=allTabs.length===0?"All clean.":"No match.";
+    return;
+  }
+  
+  const scrollPos = container.scrollTop;
   empty.classList.add("hidden");
 
   const dupIds=new Set(); duplicateGroups.forEach(g=>g.forEach(t=>dupIds.add(t.id)));
@@ -269,7 +335,7 @@ function renderTabs() {
 
   let html="",gi=0;
   for(const[gk,tabs]of Object.entries(grouped)){
-    const m=GROUP_META[gk]||GROUP_META.other;
+    const m = GROUP_META[gk] || { label: gk, color: "#9ca3af", icon: "·" };
     const color=currentSort==="domain"?(GROUP_META[tabs[0].group]?.color||"#9ca3af"):m.color;
     const label=currentSort==="domain"?gk:m.label;
     const icon=currentSort==="domain"?(GROUP_META[tabs[0].group]?.icon||"·"):m.icon;
@@ -281,7 +347,7 @@ function renderTabs() {
       <button class="group-close-btn" data-groupkey="${gk}">✕ close</button></div>`;
 
     tabs.forEach(tab=>{
-      const s=selectedIds.has(tab.id), d=dupIds.has(tab.id), gm=GROUP_META[tab.group]||GROUP_META.other;
+      const s=selectedIds.has(tab.id), d=dupIds.has(tab.id), gm = GROUP_META[tab.group] || { label: tab.group, color: "#9ca3af", icon: "·" };
       const wsName = tab.workspace ? (workspaces.find(w=>w.id===tab.workspace)?.name||'') : '';
       const titleDisplay = tab.loading ? `<span style="opacity:.5">⟳ </span>${esc(tab.title)}` : esc(tab.title);
       html+=`<div class="tab-item ${s?'selected':''} ${tab.stale?'stale':''} ${d?'duplicate':''}" data-id="${tab.id}">
@@ -302,6 +368,7 @@ function renderTabs() {
     html+=`</div>`; gi++;
   }
   container.innerHTML=html;
+  container.scrollTop = scrollPos;
 
   container.querySelectorAll(".tab-item").forEach(el=>{
     el.addEventListener("click",e=>{
@@ -730,6 +797,25 @@ document.addEventListener("DOMContentLoaded",()=>{
   loadTabs();
   initSettings();
   initKeyboard();
+
+  // ── Live Updates ──
+  let refreshTimer;
+  const refresh = () => {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(loadTabs, 150); // Debounce refresh
+  };
+  chrome.tabs.onCreated.addListener(refresh);
+  chrome.tabs.onRemoved.addListener(refresh);
+  chrome.tabs.onMoved.addListener(refresh);
+  chrome.tabs.onActivated.addListener(refresh);
+  chrome.tabs.onUpdated.addListener((id, change) => {
+    if (change.status === "complete" || change.title || change.url || change.favIconUrl) {
+      refresh();
+    }
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local") refresh();
+  });
 
   document.getElementById("searchInput").addEventListener("input",e=>{searchQuery=e.target.value;render();});
   document.getElementById("archiveSearch").addEventListener("input",e=>{archiveQuery=e.target.value;renderArchive();});
