@@ -39,4 +39,7 @@ TabSweep is a smart, terminal-inspired Chrome extension designed to declutter yo
 
 ---
 
+## 🔒 Privacy
+TabSweep is built with **Privacy by Design**. All your data—URLs, titles, and activity timestamps—is stored locally on your device and never transmitted to any servers. Read our full [Privacy Policy](PRIVACY.md).
+
 Built with ❤️ for tab hoarders everywhere.
